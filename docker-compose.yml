@@ -1,0 +1,37 @@
+services:
+  asr-openai-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: asr-openai-api:latest
+    container_name: asr_openai_api
+    # Bound to localhost by default; set API_BIND_HOST=0.0.0.0 to expose on your network.
+    ports:
+      - "${API_BIND_HOST:-127.0.0.1}:${API_PORT:-8000}:8000"
+    volumes:
+      # Host folder for the Hugging Face model cache: [host folder] : [container folder]
+      - "${HOST_MODELS_PATH:-./models}:/app/models"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      MODEL_CACHE_PATH: /app/models
+      HF_HOME: /app/models
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    healthcheck:
+      test:
+        - CMD
+        - python3
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped
